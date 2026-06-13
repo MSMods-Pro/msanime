@@ -1,87 +1,43 @@
 import { useQuery, useInfiniteQuery } from "@tanstack/react-query";
-import axios from "axios";
-import config from "../config/config";
+import { fetchApi, API_BASE } from "./api";
 
-// Primary API base — miruro
-export const API_BASE_URL = config.miruroBase;
-
-// Generic provider API base
-export const providerUrl = (provider = config.defaultProvider) =>
-  config.providerBase(provider);
-
-const fetchData = async (url) => {
-  try {
-    const { data } = await axios.get(url);
-    // Miruro returns { success, data } — normalize to always have data field
-    if (data?.success !== undefined) {
-      return data; // { success, data }
-    }
-    return data; // legacy format
-  } catch (error) {
-    throw new Error(error?.response?.data?.message || error.message);
-  }
-};
-
-// Hook for miruro endpoints (default)
-export const useApi = (endpoint, provider = "miruro") => {
-  const base =
-    provider === "miruro"
-      ? API_BASE_URL
-      : config.providerBase(provider);
-  const url = endpoint ? `${base}${endpoint}` : null;
-
+// Hook for miruro endpoint string like "/home", "/trending" etc
+export const useApi = (endpoint) => {
   return useQuery({
-    queryKey: [provider, endpoint],
-    queryFn: () => fetchData(url),
-    retry: 2,
+    queryKey: ["miruro", endpoint],
+    queryFn: () => fetchApi(endpoint),
+    retry: 1,
     enabled: !!endpoint,
     refetchOnWindowFocus: false,
-    staleTime: 5 * 60 * 1000, // 5 minutes
+    staleTime: 5 * 60 * 1000,
   });
 };
 
-// Hook for raw full URL (for special endpoints)
+// Hook for full URL
 export const useFullUrl = (url) => {
   return useQuery({
-    queryKey: [url],
-    queryFn: () => fetchData(url),
-    retry: 2,
+    queryKey: ["fullurl", url],
+    queryFn: () => fetchApi(url),
+    retry: 1,
     enabled: !!url,
     refetchOnWindowFocus: false,
     staleTime: 5 * 60 * 1000,
   });
 };
 
-// Infinite scroll hook
-const fetchInfiniteData = async ({ queryKey, pageParam }) => {
-  const [, url] = queryKey;
-  try {
-    const { data } = await axios.get(`${API_BASE_URL}${url}${pageParam}`);
-    return data;
-  } catch (error) {
-    throw new Error(error.message);
-  }
-};
-
+// Infinite scroll
 export const useInfiniteApi = (endpoint) => {
   return useInfiniteQuery({
     queryKey: ["infinite", endpoint],
-    queryFn: fetchInfiniteData,
+    queryFn: async ({ pageParam = 1 }) => {
+      return fetchApi(`${endpoint}?page=${pageParam}&perPage=24`);
+    },
     initialPageParam: 1,
     retry: 0,
     getNextPageParam: (lastPage) => {
-      const pageInfo =
-        lastPage?.data?.pageInfo || lastPage?.pageInfo;
-      if (pageInfo?.hasNextPage) {
-        return (pageInfo.currentPage || 1) + 1;
-      }
+      const pi = lastPage?.pageInfo;
+      if (pi?.hasNextPage) return (pi.currentPage || 1) + 1;
       return undefined;
     },
   });
-};
-
-// Direct fetch helper (for components that need raw data)
-export const fetchRaw = async (url) => {
-  const { data } = await axios.get(url);
-  return data;
 };

@@ -1,36 +1,31 @@
-import { useFullUrl } from "../services/useApi";
+import { useApi } from "../services/useApi";
 import Loader from "../components/Loader";
 import Image from "../components/Image";
 import Heading from "../components/Heading";
 import Footer from "../components/Footer";
 import { Helmet } from "react-helmet";
-import config from "../config/config";
 
 const TrendingPage = () => {
-  const { data, isLoading } = useFullUrl(`${config.miruroBase}/trending`);
-  const items = data?.data?.results || data?.data || [];
+  const { data, isLoading, isError, refetch } = useApi("/trending");
+
+  // miruro /trending: { results: [...] } or array
+  const raw = data?.data || data || {};
+  const items = raw?.results || (Array.isArray(raw) ? raw : []);
 
   return (
     <div className="pt-20 pb-24 md:pb-4">
-      <Helmet>
-        <title>Trending Anime | MSAnime</title>
-      </Helmet>
+      <Helmet><title>Trending Anime | MSAnime</title></Helmet>
       <Heading>Trending Now 🔥</Heading>
       {isLoading ? (
         <Loader className="h-60" />
+      ) : isError ? (
+        <div className="flex flex-col items-center py-20 gap-3">
+          <p className="text-gray-400">Failed to load trending</p>
+          <button onClick={() => refetch()} className="px-5 py-2 bg-primary/20 text-primary border border-primary/30 rounded-xl text-sm">Retry</button>
+        </div>
       ) : (
         <div className="flex flex-wrap justify-around px-2">
-          {items.map((item, i) => (
-            <div key={item.id || i} className="flw-item">
-              <Image data={{
-                id: item.id,
-                title: item.title?.english || item.title?.romaji || item.title,
-                poster: item.image || item.cover,
-                type: item.type,
-                episodes: item.totalEpisodes || item.episodes,
-              }} />
-            </div>
-          ))}
+          {items.map((item, i) => <div key={item.id || i} className="flw-item"><Image data={item} /></div>)}
         </div>
       )}
       <Footer />
